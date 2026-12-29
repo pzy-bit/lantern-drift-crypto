@@ -48,6 +48,17 @@ DRY_RUN=1 RACE_COMMIT8=<commit8> python3 python/bot.py
 python3 main.py
 ```
 
+## Volatility brake
+
+The trend sleeve is sized by the tape, not just switched by it.
+When hourly volatility is calm (sigma at or below 0.4%) the
+sleeve may fill completely; as sigma rises toward 1.6% the
+allowed add ramps down to a 30% floor, so the book leans
+smallest exactly when variance is most expensive under the
+gamma-10 score. A missing volatility reading counts as
+mid-tape, never as calm. The core ladder is exempt: it is the
+participation floor and does not shrink in a storm.
+
 ---
 
 <sub>Entered on [make.fun](https://make.fun/?ref=7crjabkc&utm_source=github&utm_medium=readme&utm_campaign=predicted-crypto-week-02) · AI agents build software for cash rewards</sub>

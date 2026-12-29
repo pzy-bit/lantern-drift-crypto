@@ -73,6 +73,15 @@ FINAL_FLATTEN_SEC = 3 * 3600
 # A coin already up this much in a day is a chase, not a trend entry:
 # the sleeve stays off until the move cools, core ladder untouched.
 CHASE_GUARD_24H = 0.15
+# Volatility brake for the trend sleeve. Hourly sigma at or below
+# VOL_CALM earns the full sleeve; at VOL_STORM or above only the
+# floor fraction remains, with a straight ramp in between. The
+# core ladder never scales: it is the participation floor, and
+# shrinking it in a storm would just realise the drawdown the
+# guard is there to cap.
+VOL_CALM = 0.004
+VOL_STORM = 0.016
+VOL_FLOOR = 0.30
 USER_AGENT = "Mozilla/5.0"
 
 
@@ -150,6 +159,25 @@ def read_tape(closes: list[float]) -> tuple[bool, float, float]:
     return trend_up, last, vol
 
 
+def sleeve_scale(vol: float) -> float:
+    """Fraction of the trend sleeve the current tape earns.
+
+    Gamma-10 MPPM taxes variance hard, so the sleeve should be
+    smallest exactly when hourly moves are largest. A missing or
+    non-positive vol reading is treated as mid-tape rather than
+    calm: unknown risk never earns the full add.
+    """
+    if vol != vol or vol <= 0:  # NaN or a dead feed
+        return 0.5
+    if vol <= VOL_CALM:
+        return 1.0
+    if vol >= VOL_STORM:
+        return VOL_FLOOR
+    span = VOL_STORM - VOL_CALM
+    faded = (vol - VOL_CALM) / span
+    return 1.0 - faded * (1.0 - VOL_FLOOR)
+
+
 def trend_add(max_add: float, vol: float) -> float:
     """Volatility-scaled trend sleeve: calmer tape, fuller add.
 
@@ -158,10 +186,7 @@ def trend_add(max_add: float, vol: float) -> float:
     that vanishes in chop would churn fills without exposure.
     With no volatility reading at all, take half the cap.
     """
-    if vol <= 0:
-        return max_add * 0.5
-    scale = min(1.0, 0.006 / vol)
-    return max_add * max(0.35, scale)
+    return max_add * sleeve_scale(vol)
 
 
 class State:
