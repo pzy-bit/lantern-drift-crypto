@@ -24,6 +24,12 @@ race order is tagged `mf1.<commit8>.<n>`. `PREDICTED.json` binds
 the entry to the fresh predicted.gg agent through a
 far-below-touch resting bind order that never fills.
 
+One guard worth naming: a coin already up more than 15% in 24h
+gets no trend sleeve, however strong the averages look. The core
+ladder still holds, but the bot will not chase a vertical day -
+with MPPM(gamma=10) scoring, one bought top costs more than a
+week of quiet participation earns.
+
 ## Run it
 
 ```sh

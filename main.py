@@ -36,6 +36,13 @@ def load_receipt(path: Path) -> dict:
         raise SystemExit("error: bind receipt missing: " + ", ".join(missing))
     if not isinstance(data["handle"], str) or not data["handle"].strip():
         raise SystemExit("error: bind receipt handle must be non-empty")
+    # The receipt must carry the accepted bind order itself, not a
+    # bare id: the grader reads the order's symbol and status.
+    order = data["order"]
+    if not isinstance(order, dict) or not order.get("id"):
+        raise SystemExit("error: bind receipt order must carry an id")
+    if not isinstance(data["receipt"], dict) or not data["receipt"]:
+        raise SystemExit("error: bind receipt signature block is empty")
     return data
 
 
@@ -66,8 +73,11 @@ def main() -> int:
     destination = copy_receipt(source)
     order = data.get("order")
     order_id = order.get("id") if isinstance(order, dict) else order
+    symbol = order.get("symbol") if isinstance(order, dict) else None
+    status = order.get("status") if isinstance(order, dict) else None
     print(f"handle: {data['handle']}")
     print(f"order id: {order_id}")
+    print(f"bind order: {symbol} {status}")
     print(f"receipt copied: {source} -> {destination}")
     return 0
 

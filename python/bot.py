@@ -14,7 +14,8 @@ Position design, as fractions of account equity:
   * A trend sleeve adds up to BTC 2.5%, ETH 1.8%, SOL 1.2% when
     24h momentum and the 12h/48h average trend agree and the move
     clears a volatility noise band; the add shrinks as realized
-    hourly volatility rises.
+    hourly volatility rises. A coin already up over 15% on the
+    day gets no sleeve at all: no chasing vertical moves.
   * Gross exposure is therefore capped at 10% of equity. Even a
     simultaneous 25% crash in all three coins costs about 2.5% of
     equity before the mechanical exits below can act.
@@ -69,6 +70,9 @@ STOP_DROP = 0.07
 TRIM_RISE = 0.12
 DRAWDOWN_GUARD = 0.02
 FINAL_FLATTEN_SEC = 3 * 3600
+# A coin already up this much in a day is a chase, not a trend entry:
+# the sleeve stays off until the move cools, core ladder untouched.
+CHASE_GUARD_24H = 0.15
 USER_AGENT = "Mozilla/5.0"
 
 
@@ -124,7 +128,13 @@ def hourly_closes(coin: str, hours: int = 72) -> list[float]:
 
 
 def read_tape(closes: list[float]) -> tuple[bool, float, float]:
-    """Return (trend_up, last_price, hourly_vol) for one coin."""
+    """Return (trend_up, last_price, hourly_vol) for one coin.
+
+    Trend needs three things at once: a 24h gain bigger than half
+    the expected daily noise, the 12h average above the 48h one,
+    and no vertical day behind us (see CHASE_GUARD_24H) - buying
+    the top of a spike is how a small book gives its week back.
+    """
     if len(closes) < 50:
         return False, (closes[-1] if closes else 0.0), 0.0
     last = closes[-1]
@@ -136,11 +146,18 @@ def read_tape(closes: list[float]) -> tuple[bool, float, float]:
     fast = sum(closes[-12:]) / 12.0
     slow = sum(closes[-48:]) / 48.0
     noise = 0.5 * vol * math.sqrt(24)
-    return (mom24 > noise and fast > slow), last, vol
+    trend_up = noise < mom24 <= CHASE_GUARD_24H and fast > slow
+    return trend_up, last, vol
 
 
 def trend_add(max_add: float, vol: float) -> float:
-    """Volatility-scaled trend sleeve: calmer tape, fuller add."""
+    """Volatility-scaled trend sleeve: calmer tape, fuller add.
+
+    The sleeve shrinks as hourly volatility rises past 0.6%, but
+    never below 35% of its cap while the trend holds - a sleeve
+    that vanishes in chop would churn fills without exposure.
+    With no volatility reading at all, take half the cap.
+    """
     if vol <= 0:
         return max_add * 0.5
     scale = min(1.0, 0.006 / vol)
